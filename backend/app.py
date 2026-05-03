@@ -23,11 +23,15 @@ cred = credentials.Certificate(json.loads(firebase_config))
 if not firebase_admin._apps:
     firebase_admin.initialize_app(cred, {
 
+
    
 
         "databaseURL": "https://quailiotapp-default-rtdb.asia-southeast1.firebasedatabase.app/"
 
     })
+
+
+
 
 # ================= ROUTE =================
 @app.route("/predict", methods=["POST"])

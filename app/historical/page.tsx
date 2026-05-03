@@ -18,6 +18,7 @@ export default function HistoricalPage() {
   const [records, setRecords] = useState<SensorData[]>([]);
   const [filtered, setFiltered] = useState<SensorData[]>([]);
   const [selectedDate, setSelectedDate] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setSelectedDate(new Date().toISOString().split("T")[0]);
@@ -31,6 +32,7 @@ export default function HistoricalPage() {
 
       if (!data) {
         setRecords([]);
+        setLoading(false);
         return;
       }
 
@@ -38,6 +40,7 @@ export default function HistoricalPage() {
       const sorted = loaded.sort((a, b) => (a.time < b.time ? 1 : -1));
 
       setRecords(sorted);
+      setLoading(false);
     });
   }, []);
 
@@ -71,303 +74,535 @@ export default function HistoricalPage() {
     a.click();
   };
 
+  const getAmmoniaStatus = (ammonia: number) => {
+    if (ammonia > 10) return { text: "DANGER", color: "#ef4444" };
+    if (ammonia > 6) return { text: "WARNING", color: "#f59e0b" };
+    return { text: "SAFE", color: "#10b981" };
+  };
+
   return (
     <div className="page">
       <Navbar />
 
       <div className="container">
-        {/* HEADER */}
-        <div className="header">
-          <h1>📊 Sensor History</h1>
-
-          <div className="controls">
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-            />
-
-            <button onClick={exportCSV}>⬇ Export CSV</button>
+        {/* HERO HEADER */}
+        <div className="hero">
+          <div className="heroGradient"></div>
+          <div className="heroInfo">
+            <div className="pageTitle">
+              <div className="titleIcon">📊</div>
+              <h1>Sensor History</h1>
+            </div>
+            <p className="heroSubtitle">Complete environmental monitoring dashboard</p>
+          </div>
+          
+          <div className="controlsPanel">
+            <div className="datePicker">
+              <label htmlFor="dateInput">📅 Select Date</label>
+              <input
+                id="dateInput"
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+              />
+            </div>
+            <button onClick={exportCSV} className="exportBtn">
+              <span>⬇</span> Export CSV
+            </button>
           </div>
         </div>
 
-        <p className="latestText">📡 Latest Readings</p>
-
-        {/* SUMMARY CARDS */}
-        {filtered.length > 0 && (
-          <div className="cards">
-            <div className="card">🌡 {filtered[0].temperature}°C</div>
-            <div className="card">💧 {filtered[0].humidity}%</div>
-            <div className="card">🔥 {filtered[0].heat}°C</div>
-
-            <div className="card ammoniaCard">
-              ☠ {filtered[0].ammonia} ppm
-              <span
-                className={`tag ${
-                  filtered[0].ammonia > 10
-                    ? "danger"
-                    : filtered[0].ammonia > 6
-                    ? "warning"
-                    : "safe"
-                }`}
-              >
-                {filtered[0].ammonia > 10
-                  ? "Danger"
-                  : filtered[0].ammonia > 6
-                  ? "Warning"
-                  : "Safe"}
-              </span>
+        {/* DATA TABLE */}
+        <div className="dataSection">
+          <div className="sectionHeader">
+            <h2>📈 Historical Readings</h2>
+            <div className="recordCount">
+              {loading ? "Loading..." : `${filtered.length} records`}
             </div>
           </div>
-        )}
 
-        {/* DATA CARDS */}
-        <div className="dataSection">
-          {filtered.length === 0 ? (
-            <p className="empty">No data found</p>
+          {loading ? (
+            <div className="loadingState">
+              <div className="loadingSpinner"></div>
+              <p>Fetching sensor data...</p>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="emptyState">
+              <div className="emptyIcon">📊</div>
+              <p>No data found for selected date</p>
+              <p className="emptySubtext">Try selecting a different date</p>
+            </div>
           ) : (
-            filtered.map((r, i) => (
-              <div key={i} className="dataCard">
-                <div className="top">
-                  <span>#{i + 1}</span>
-                  <span>{r.time}</span>
-                </div>
-
-                <div className="grid">
-                  <p>🌡 Temp: {r.temperature}°C</p>
-                  <p>💧 Humidity: {r.humidity}%</p>
-                  <p>🔥 Heat: {r.heat}°C</p>
-
-                  <div className="ammoniaBox">
-                    <p>☠ Ammonia: {r.ammonia} ppm</p>
-
-                    <span
-                      className={`tag ${
-                        r.ammonia > 10
-                          ? "danger"
-                          : r.ammonia > 6
-                          ? "warning"
-                          : "safe"
-                      }`}
-                    >
-                      {r.ammonia > 10
-                        ? "Danger"
-                        : r.ammonia > 6
-                        ? "Warning"
-                        : "Safe"}
-                    </span>
+            <div className="recordsGrid">
+              {filtered.map((r, i) => {
+                const status = getAmmoniaStatus(r.ammonia);
+                return (
+                  <div key={i} className="recordCard">
+                    <div className="recordHeader">
+                      <div className="recordNumber">#{i + 1}</div>
+                      <div className="recordTime">{r.time}</div>
+                    </div>
+                    
+                    <div className="metricsGrid">
+                      <div className="metric">
+                        <div className="metricIcon">🌡️</div>
+                        <div className="metricValue">{r.temperature}°C</div>
+                        <div className="metricLabel">Temperature</div>
+                      </div>
+                      
+                      <div className="metric">
+                        <div className="metricIcon">💧</div>
+                        <div className="metricValue">{r.humidity}%</div>
+                        <div className="metricLabel">Humidity</div>
+                      </div>
+                      
+                      <div className="metric">
+                        <div className="metricIcon">🔥</div>
+                        <div className="metricValue">{r.heat}°C</div>
+                        <div className="metricLabel">Heat</div>
+                      </div>
+                      
+                      <div className="metric ammoniaMetric">
+                        <div className="metricIcon">☠️</div>
+                        <div className="metricValue">{r.ammonia} ppm</div>
+                        <div className="metricLabel">Ammonia</div>
+                        <span 
+                          className="statusTag"
+                          style={{ 
+                            backgroundColor: status.color,
+                            color: status.text === "DANGER" ? "white" : "#1f2937"
+                          }}
+                        >
+                          {status.text}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            ))
+                );
+              })}
+            </div>
           )}
         </div>
       </div>
 
-      {/* ===================== UI UPGRADE ONLY ===================== */}
       <style jsx>{`
-        .page {
-          min-height: 100vh;
-          padding: 16px;
-          font-family: system-ui;
-
-          /* STRONG VISIBLE FARM DASHBOARD BACKGROUND */
-          background: 
-            radial-gradient(circle at top left, #a7f3d0, transparent 55%),
-            radial-gradient(circle at bottom right, #bbf7d0, transparent 55%),
-            linear-gradient(135deg, #ecfdf5, #f0fdf4);
-
-          animation: fadeIn 0.6s ease-in-out;
+        * {
+          box-sizing: border-box;
         }
 
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: scale(0.98);
-          }
-          to {
-            opacity: 1;
-            transform: scale(1);
-          }
+        body {
+          margin: 0;
+          padding: 0;
+          overflow-x: hidden;
+        }
+
+        .page {
+          min-height: 100vh;
+          padding-top: 80px;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+          /* 🟢 GREEN THEMED BACKGROUND */
+          background: 
+            linear-gradient(135deg, #10b981 0%, #059669 25%, #047857 50%, #065f46 75%, #064e3b 100%);
+          background-attachment: fixed;
+          overflow-x: hidden;
+          position: relative;
+        }
+
+        .page::before {
+          content: '';
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          /* 🟢 GREEN RADIAL OVERLAYS */
+          background: 
+            radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.4) 0%, transparent 50%),
+            radial-gradient(circle at 80% 80%, rgba(5, 150, 105, 0.3) 0%, transparent 50%),
+            radial-gradient(circle at 40% 60%, rgba(34, 197, 94, 0.2) 0%, transparent 50%);
+          pointer-events: none;
+          z-index: 0;
         }
 
         .container {
-          max-width: 950px;
-          margin: auto;
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 0 20px;
+          position: relative;
+          z-index: 1;
         }
 
-        /* HEADER */
-        .header {
+        /* HERO HEADER - WHITE GLASS */
+        .hero {
+          background: rgba(255, 255, 255, 0.95);
+          backdrop-filter: blur(30px);
+          border-radius: 24px;
+          padding: 32px;
+          margin-bottom: 32px;
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2);
+          border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+
+        .heroGradient {
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          /* 🟢 SUBTLE GREEN GLOW */
+          background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(5, 150, 105, 0.1));
+          border-radius: 24px;
+          z-index: 0;
+          pointer-events: none;
+        }
+
+        .heroInfo {
+          position: relative;
+          z-index: 1;
+        }
+
+        .pageTitle {
           display: flex;
-          justify-content: space-between;
           align-items: center;
-          flex-wrap: wrap;
-          gap: 12px;
+          gap: 16px;
+          margin-bottom: 8px;
+        }
 
-          padding: 16px;
-          border-radius: 18px;
-
-          background: rgba(255, 255, 255, 0.75);
-          backdrop-filter: blur(14px);
-
-          box-shadow: 0 15px 35px rgba(0,0,0,0.08);
+        .titleIcon {
+          font-size: 32px;
         }
 
         h1 {
-          font-size: 22px;
+          font-size: 36px;
           font-weight: 900;
-          color: #064e3b;
+          /* 🟢 DARK GREEN GRADIENT TEXT */
+          background: linear-gradient(135deg, #064e3b, #047857, #059669);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+          margin: 0;
+          letter-spacing: -0.02em;
         }
 
-        .controls {
+        .heroSubtitle {
+          color: #6b7280;
+          font-size: 18px;
+          margin: 0 0 32px 0;
+          font-weight: 500;
+        }
+
+        .controlsPanel {
           display: flex;
-          gap: 10px;
+          gap: 16px;
+          align-items: end;
+          flex-wrap: wrap;
         }
 
-        input {
-          padding: 8px 10px;
-          border-radius: 10px;
-          border: 1px solid #cbd5e1;
+        .datePicker {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          min-width: 220px;
+        }
+
+        .datePicker label {
+          font-weight: 600;
+          color: #374151;
+          font-size: 14px;
+        }
+
+        .datePicker input {
+          padding: 12px 16px;
+          border: 2px solid #d1d5db;
+          border-radius: 16px;
+          font-size: 16px;
           background: white;
-          transition: 0.2s;
+          transition: all 0.3s ease;
+          width: 100%;
+          max-width: 220px;
+          cursor: pointer;
         }
 
-        input:focus {
+        .datePicker input:focus {
           outline: none;
           border-color: #10b981;
-          box-shadow: 0 0 0 3px rgba(16,185,129,0.2);
+          box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+          transform: translateY(-1px);
         }
 
-        button {
-          background: linear-gradient(135deg, #059669, #047857);
+        .exportBtn {
+          /* 🟢 VIBRANT GREEN BUTTON */
+          background: linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%);
           color: white;
-          padding: 8px 14px;
-          border-radius: 10px;
+          padding: 14px 24px;
+          border-radius: 16px;
           border: none;
-          cursor: pointer;
-
           font-weight: 700;
-          box-shadow: 0 10px 20px rgba(5,150,105,0.25);
-          transition: 0.25s;
-        }
-
-        button:hover {
-          transform: translateY(-3px);
-          box-shadow: 0 15px 30px rgba(5,150,105,0.35);
-        }
-
-        /* SUMMARY */
-        .cards {
-          margin-top: 18px;
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 12px;
-        }
-
-        .card {
-          background: white;
-          padding: 14px;
-          border-radius: 16px;
-          text-align: center;
-          font-weight: 800;
-
-          box-shadow: 0 10px 25px rgba(0,0,0,0.08);
-          transition: 0.25s;
-        }
-
-        .card:hover {
-          transform: translateY(-6px);
-        }
-
-        /* DATA */
-        .dataSection {
-          margin-top: 22px;
+          font-size: 16px;
+          cursor: pointer;
           display: flex;
-          flex-direction: column;
-          gap: 12px;
+          align-items: center;
+          gap: 8px;
+          box-shadow: 0 10px 25px rgba(16, 185, 129, 0.4);
+          transition: all 0.3s ease;
+          position: relative;
+          overflow: hidden;
+          flex-shrink: 0;
         }
 
-        .dataCard {
-          background: white;
-          padding: 14px;
-          border-radius: 16px;
-          box-shadow: 0 10px 25px rgba(0,0,0,0.08);
-          transition: 0.25s;
+        .exportBtn::before {
+          content: '';
+          position: absolute;
+          top: 0;
+          left: -100%;
+          width: 100%;
+          height: 100%;
+          background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+          transition: left 0.5s;
         }
 
-        .dataCard:hover {
-          transform: translateY(-5px);
-          box-shadow: 0 18px 35px rgba(0,0,0,0.12);
+        .exportBtn:hover::before {
+          left: 100%;
         }
 
-        .top {
+        .exportBtn:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 20px 40px rgba(16, 185, 129, 0.6);
+        }
+
+        /* DATA SECTION - WHITE GLASS */
+        .dataSection {
+          background: rgba(255, 255, 255, 0.97);
+          backdrop-filter: blur(30px);
+          border-radius: 24px;
+          padding: 32px;
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+          border: 1px solid rgba(255, 255, 255, 0.8);
+        }
+
+        .sectionHeader {
           display: flex;
           justify-content: space-between;
-          font-weight: 800;
-          color: #047857;
+          align-items: center;
+          margin-bottom: 28px;
+          flex-wrap: wrap;
+          gap: 16px;
         }
 
-        .grid {
+        .sectionHeader h2 {
+          font-size: 28px;
+          font-weight: 900;
+          /* 🟢 GREEN TEXT */
+          background: linear-gradient(135deg, #064e3b, #047857);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          margin: 0;
+          flex-shrink: 0;
+        }
+
+        .recordCount {
+          /* 🟢 GREEN BADGE */
+          background: linear-gradient(135deg, #10b981, #059669);
+          color: white;
+          padding: 8px 20px;
+          border-radius: 20px;
+          font-weight: 700;
+          font-size: 16px;
+          flex-shrink: 0;
+          box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+        }
+
+        /* RECORDS GRID */
+        .recordsGrid {
           display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          margin-top: 10px;
-          font-size: 14px;
-          gap: 8px;
+          grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+          gap: 20px;
         }
 
-        .ammoniaBox {
+        .recordCard {
+          background: rgba(255, 255, 255, 0.9);
+          padding: 24px;
+          border-radius: 20px;
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+          border: 1px solid rgba(255, 255, 255, 0.9);
+          transition: all 0.3s ease;
+          backdrop-filter: blur(10px);
+        }
+
+        .recordCard:hover {
+          transform: translateY(-8px);
+          box-shadow: 0 25px 50px rgba(16, 185, 129, 0.2);
+          border-color: rgba(16, 185, 129, 0.3);
+        }
+
+        .recordHeader {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 20px;
+          padding-bottom: 16px;
+          border-bottom: 2px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .recordNumber {
+          /* 🟢 NUMBER BADGE */
+          background: linear-gradient(135deg, #10b981, #059669);
+          color: white;
+          padding: 8px 16px;
+          border-radius: 16px;
+          font-weight: 800;
+          font-size: 14px;
+          box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+        }
+
+        .recordTime {
+          font-weight: 700;
+          color: #1e293b;
+          font-size: 16px;
+        }
+
+        .metricsGrid {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 16px;
+        }
+
+        .metric {
           display: flex;
           flex-direction: column;
-          gap: 4px;
-        }
-
-        /* TAGS */
-        .tag {
-          font-size: 11px;
-          padding: 3px 8px;
-          border-radius: 999px;
-          font-weight: 800;
-          width: fit-content;
-        }
-
-        .safe {
-          background: #22c55e;
-          color: white;
-        }
-
-        .warning {
-          background: #facc15;
-          color: #111827;
-        }
-
-        .danger {
-          background: #ef4444;
-          color: white;
-        }
-
-        .empty {
+          align-items: center;
           text-align: center;
-          color: #6b7280;
-          padding: 30px;
+          padding: 16px 12px;
+          border-radius: 16px;
+          background: rgba(255, 255, 255, 0.7);
+          transition: all 0.3s ease;
+          border: 1px solid rgba(255, 255, 255, 0.5);
+          backdrop-filter: blur(10px);
         }
 
+        .metric:hover {
+          background: rgba(255, 255, 255, 0.95);
+          transform: scale(1.05);
+          box-shadow: 0 8px 25px rgba(16, 185, 129, 0.2);
+          border-color: rgba(16, 185, 129, 0.3);
+        }
+
+        .metricIcon {
+          font-size: 24px;
+          margin-bottom: 8px;
+        }
+
+        .metricValue {
+          font-size: 24px;
+          font-weight: 800;
+          color: #1e293b;
+          margin-bottom: 4px;
+        }
+
+        .metricLabel {
+          color: #374151;
+          font-size: 14px;
+          font-weight: 600;
+        }
+
+        .ammoniaMetric {
+          position: relative;
+        }
+
+        .statusTag {
+          position: absolute;
+          top: -8px;
+          right: -8px;
+          padding: 4px 12px;
+          border-radius: 12px;
+          font-size: 12px;
+          font-weight: 800;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        /* EMPTY & LOADING STATES */
+        .loadingState, .emptyState {
+          text-align: center;
+          padding: 60px 20px;
+          color: #374151;
+        }
+
+        .loadingSpinner {
+          width: 60px;
+          height: 60px;
+          /* 🟢 GREEN SPINNER */
+          border: 4px solid rgba(16, 185, 129, 0.3);
+          border-top: 4px solid #10b981;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+          margin: 0 auto 24px;
+        }
+
+        .emptyIcon {
+          font-size: 64px;
+          margin-bottom: 20px;
+          opacity: 0.6;
+        }
+
+        /* RESPONSIVE */
         @media (max-width: 768px) {
-          .cards {
-            grid-template-columns: repeat(2, 1fr);
+          .hero {
+            padding: 24px;
+            margin-bottom: 24px;
           }
 
-          .grid {
-            grid-template-columns: repeat(2, 1fr);
+          h1 {
+            font-size: 28px;
           }
 
-          .header {
+          .controlsPanel {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+          }
+
+          .datePicker {
+            min-width: auto;
+          }
+
+          .datePicker input {
+            max-width: none;
+          }
+
+          .recordsGrid {
+            grid-template-columns: 1fr;
+            gap: 16px;
+          }
+
+          .metricsGrid {
+            grid-template-columns: 1fr;
+            gap: 12px;
+          }
+
+          .sectionHeader {
             flex-direction: column;
             align-items: flex-start;
+            gap: 12px;
           }
 
-          button {
-            width: 100%;
+          .container {
+            padding: 0 16px;
           }
+        }
+
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+
+        @keyframes slideInDown {
+          from { opacity: 0; transform: translateY(-20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideInUp {
+          from { opacity: 0; transform: translateY(30px); }
+          to { opacity: 1; transform: translateY(0); }
         }
       `}</style>
     </div>

@@ -227,7 +227,7 @@ export default function DashboardPage() {
         ammonia: [...prev.ammonia.slice(-MAX + 1), values.nh3 ?? 0],
       }));
 
-      setAmmoniaML(values.ammonia_ml ?? 0);
+      setAmmoniaML(values.ammonia_predict ?? 0);
       setLastUpdate(new Date());
       setFirebaseError(null);
     });

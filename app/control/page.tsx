@@ -2,13 +2,13 @@
 
 import Navbar from "@/components/Navbar";
 import { useState, useEffect } from "react";
-import { Fan, Lightbulb, Cpu, Zap, Settings, ThermometerSun, Droplets, Leaf } from "lucide-react";
+import { Fan, Lightbulb, Sun, Zap, Settings, ThermometerSun, Droplets, Leaf } from "lucide-react";
 import { database } from "@/lib/firebase";
 import { ref, set, onValue } from "firebase/database";
 
 export default function ControlPanel() {
   const [fan1, setFan1] = useState(false);
-  const [fan2, setFan2] = useState(false);
+  const [heater, setHeater] = useState(false);
   const [light, setLight] = useState(false);
   const [autoMode, setAutoMode] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -20,7 +20,7 @@ export default function ControlPanel() {
       if (!data) return;
       
       setFan1(data.fan1 || false);
-      setFan2(data.fan2 || false);
+      setHeater(data.heater || false);
       setLight(data.light || false);
       setAutoMode(data.autoMode || false);
       setIsLoaded(true);
@@ -40,8 +40,8 @@ export default function ControlPanel() {
   };
 
   const devices = [
-    { id: 'fan1', name: 'Fan 1', zone: 'Zone A', Icon: Fan, color: '#10b981', active: fan1, setter: setFan1 },
-    { id: 'fan2', name: 'Fan 2', zone: 'Zone B', Icon: Fan, color: '#059669', active: fan2, setter: setFan2 },
+    { id: 'fan1', name: 'Fan', zone: 'Zone A', Icon: Fan, color: '#10b981', active: fan1, setter: setFan1 },
+    { id: 'heater', name: 'Heater', zone: 'Zone B', Icon: Sun, color: '#f59e0b', active: heater, setter: setHeater },
     { id: 'light', name: 'Grow Light', zone: 'Full Spectrum', Icon: Lightbulb, color: '#22c55e', active: light, setter: setLight }
   ];
 
@@ -54,7 +54,7 @@ export default function ControlPanel() {
         <div className="header" data-loaded={isLoaded}>
           <div className="headerOrb">
             <div className="orbGlow">
-              <Cpu className="headerIcon" />
+              <Zap className="headerIcon" />
             </div>
           </div>
           <div className="headerContent">
@@ -65,18 +65,7 @@ export default function ControlPanel() {
             </h1>
             <p>Smart Farm Management System</p>
             <div className="headerStats">
-              <span className="statItem">
-                <ThermometerSun size={16} />
-                <span>24.2°C</span>
-              </span>
-              <span className="statItem">
-                <Droplets size={16} />
-                <span>62% RH</span>
-              </span>
-              <span className="statItem">
-                <Leaf size={16} />
-                <span>Optimal</span>
-              </span>
+              
             </div>
           </div>
         </div>
@@ -171,14 +160,14 @@ export default function ControlPanel() {
         }
 
         :root {
-          --glass-bg: rgba(255, 255, 255, 0.95);
-          --glass-border: rgba(255, 255, 255, 0.8);
+          --glass-bg: rgba(37, 243, 9, 0.95);
+          --glass-border: rgba(86, 224, 31, 0.8);
           --primary-green: #10b981;
           --green-light: rgba(16, 185, 129, 0.2);
           --green-lighter: rgba(16, 185, 129, 0.1);
           --green-dark: #065f46;
           --glow-green: 0 0 24px rgba(16, 185, 129, 0.4);
-          --white-card: rgba(255, 255, 255, 1);
+          --white-card: rgb(136, 252, 4);
           --white-text: rgba(30, 41, 59, 0.95);
           --card-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
         }
@@ -186,7 +175,7 @@ export default function ControlPanel() {
         .page {
           min-height: 100vh;
           padding-top: 90px;
-          background: white);
+          background: white;
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
           position: relative;
           overflow-x: hidden;
@@ -623,7 +612,7 @@ export default function ControlPanel() {
         }
 
         .powerBtn.active .btnText {
-          color: white;
+          color: green;
         }
 
         .powerBtn.disabled {

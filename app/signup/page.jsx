@@ -165,6 +165,7 @@ export default function SignupPage() {
                   onClick={() => setShowPassword(!showPassword)}
                   disabled={isLoading}
                   tabIndex={0}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   <svg className="toggle-icon" viewBox="0 0 24 24" fill="currentColor">
                     {showPassword ? (
@@ -200,6 +201,7 @@ export default function SignupPage() {
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   disabled={isLoading}
                   tabIndex={0}
+                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
                 >
                   <svg className="toggle-icon" viewBox="0 0 24 24" fill="currentColor">
                     {showConfirmPassword ? (
@@ -545,11 +547,14 @@ export default function SignupPage() {
           background: rgba(255, 255, 255, 0.8);
           border: 2px solid rgba(22, 163, 74, 0.2);
           border-radius: 16px;
-          padding: 1.25rem 1.25rem 1.25rem 1.5rem;
+          padding: 1.25rem 1rem 1.25rem 1.5rem;
           backdrop-filter: blur(20px);
           transition: all 0.3s ease;
           z-index: 106;
           pointer-events: auto;
+          gap: 0.75rem;
+          max-width: 100%;
+          overflow: hidden;
         }
 
         .input-glow {
@@ -594,6 +599,7 @@ export default function SignupPage() {
 
         .input-field {
           flex: 1;
+          min-width: 0;
           border: none;
           background: transparent;
           font-size: 1rem;
@@ -618,20 +624,25 @@ export default function SignupPage() {
           z-index: 108;
           background: rgba(22, 163, 74, 0.15);
           border: 1px solid rgba(22, 163, 74, 0.25);
-          padding: 0.75rem;
+          padding: 0.625rem 0.625rem;
           cursor: pointer;
           color: #16a34a;
-          border-radius: 12px;
+          border-radius: 10px;
           transition: all 0.2s ease;
           flex-shrink: 0;
           pointer-events: auto;
-          margin-left: 0.75rem;
+          flex-basis: auto;
+          max-width: 44px;
+          height: 40px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
 
         .password-toggle:hover:not(:disabled) {
           background: #16a34a;
           color: white;
-          transform: scale(1.05);
+          transform: scale(1.03);
         }
 
         .password-toggle:disabled {
@@ -642,6 +653,7 @@ export default function SignupPage() {
         .toggle-icon {
           width: 18px;
           height: 18px;
+          flex-shrink: 0;
         }
 
         .signup-form {
@@ -789,11 +801,22 @@ export default function SignupPage() {
             width: 65px;
             height: 65px;
           }
+
+          .input-wrapper {
+            padding: 1rem 0.75rem 1rem 1.25rem;
+            gap: 0.5rem;
+          }
+          
+          .password-toggle {
+            padding: 0.5rem;
+            max-width: 40px;
+            height: 36px;
+          }
         }
 
         @media (max-width: 360px) {
           .input-wrapper {
-            padding: 1rem 1rem 1rem 1.25rem;
+            padding: 0.875rem 0.625rem 0.875rem 1.125rem;
           }
         }
       `}</style>

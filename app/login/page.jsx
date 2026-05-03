@@ -136,6 +136,7 @@ export default function LoginPage() {
                   onClick={() => setShowPassword(!showPassword)}
                   disabled={isLoading}
                   tabIndex={0}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   <svg className="toggle-icon" viewBox="0 0 24 24" fill="currentColor">
                     {showPassword ? (
@@ -456,6 +457,19 @@ export default function LoginPage() {
           transition: all 0.3s ease;
           z-index: 106;
           pointer-events: auto;
+          min-height: 56px;
+          overflow: hidden;
+        }
+
+        /* FIXED: Email input (no toggle) */
+        .input-wrapper:has(input[type="email"]) {
+          padding-right: 1.25rem;
+        }
+
+        /* FIXED: Password input (with toggle) */
+        .input-wrapper:has(input[type="password"]),
+        .input-wrapper:has(input[type="text"][data-password]) {
+          padding-right: 4.25rem; /* Extra space for toggle button */
         }
 
         .input-glow {
@@ -519,25 +533,31 @@ export default function LoginPage() {
           outline: none;
         }
 
+        /* FIXED: Password toggle - Perfectly positioned */
         .password-toggle {
-          position: relative;
-          z-index: 108;
+          position: absolute;
+          right: 1rem;
+          top: 50%;
+          transform: translateY(-50%);
           background: rgba(22, 163, 74, 0.15);
           border: 1px solid rgba(22, 163, 74, 0.25);
-          padding: 0.75rem;
+          padding: 0;
           cursor: pointer;
           color: #16a34a;
           border-radius: 12px;
           transition: all 0.2s ease;
-          flex-shrink: 0;
+          width: 44px;
+          height: 44px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
           pointer-events: auto;
-          margin-left: 0.75rem;
         }
 
         .password-toggle:hover:not(:disabled) {
           background: #16a34a;
           color: white;
-          transform: scale(1.05);
+          transform: translateY(-50%) scale(1.05);
         }
 
         .password-toggle:disabled {
@@ -608,6 +628,10 @@ export default function LoginPage() {
           background: #6ee7b7;
           cursor: not-allowed;
           transform: none;
+        }
+
+        .submit-btn.loading {
+          background: #6ee7b7;
         }
 
         .spinner {
@@ -695,11 +719,36 @@ export default function LoginPage() {
             width: 65px;
             height: 65px;
           }
+
+          .input-wrapper {
+            padding: 1rem 1rem 1rem 1.25rem;
+          }
+
+          .input-wrapper:has(input[type="password"]),
+          .input-wrapper:has(input[type="text"]) {
+            padding-right: 3.75rem;
+          }
+
+          .password-toggle {
+            right: 0.75rem;
+            width: 40px;
+            height: 40px;
+          }
+
+          .toggle-icon {
+            width: 16px;
+            height: 16px;
+          }
         }
 
         @media (max-width: 360px) {
           .input-wrapper {
-            padding: 1rem 1rem 1rem 1.25rem;
+            padding: 0.875rem 0.875rem 0.875rem 1.125rem;
+          }
+
+          .input-wrapper:has(input[type="password"]),
+          .input-wrapper:has(input[type="text"]) {
+            padding-right: 3.5rem;
           }
         }
       `}</style>

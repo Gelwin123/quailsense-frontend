@@ -1,85 +1,133 @@
 from flask import Flask, request, jsonify
 import joblib
-import numpy as np
 import firebase_admin
 from firebase_admin import credentials, db
-import os
-import json
+import datetime
+import pandas as pd
 
 app = Flask(__name__)
 
-# ================= LOAD MODEL =================
-model = joblib.load("ammonia_model_final.pkl")
+# =========================
+# LOAD MODEL
+# =========================
+model = joblib.load("ammonia_model.pkl")
 
-# ================= FIREBASE INIT (RENDER SAFE) =================
-firebase_config = os.environ.get("FIREBASE_CONFIG")
+print("✅ MODEL LOADED")
 
-if not firebase_config:
-    raise Exception("FIREBASE_CONFIG not set in environment variables")
+# SHOW TRAINED FEATURE NAMES
+try:
+    print("📌 MODEL FEATURES:", model.feature_names_in_)
+except:
+    print("⚠️ Model has no feature_names_in_")
 
-cred = credentials.Certificate(json.loads(firebase_config))
+# =========================
+# FIREBASE INIT
+# =========================
+cred = credentials.Certificate("serviceAccountKey.json")
 
-# prevent duplicate initialization (Render fix)
 if not firebase_admin._apps:
     firebase_admin.initialize_app(cred, {
-
-
-   
-
         "databaseURL": "https://quailiotapp-default-rtdb.asia-southeast1.firebasedatabase.app/"
-
     })
 
+print("✅ FIREBASE CONNECTED")
 
+# =========================
+# HOME TEST
+# =========================
+@app.route("/")
+def home():
+    return "🚀 QuailSense ML Server Running"
 
-
-# ================= ROUTE =================
+# =========================
+# PREDICT ROUTE
+# =========================
 @app.route("/predict", methods=["POST"])
 def predict():
+
     try:
+
+        # RECEIVE JSON
         data = request.get_json()
 
-        print("\n🔥 RAW REQUEST DATA:", data)
+        print("\n📡 RECEIVED:", data)
 
-        if not data:
-            return jsonify({"error": "No JSON received"}), 400
+        # =========================
+        # GET SENSOR VALUES
+        # =========================
+        temperature = float(data["temperature"])
+        humidity = float(data["humidity"])
+        heat_index = float(data["heat_index"])
 
-        temp = float(data.get("temperature", 0))
-        hum = float(data.get("humidity", 0))
-        heat = float(data.get("heat", 0))
+        # =========================
+        # CREATE DATAFRAME
+        # IMPORTANT:
+        # COLUMN NAMES MUST MATCH
+        # TRAINING DATASET
+        # =========================
+        features = pd.DataFrame([{
+            "Temp": temperature,
+            "Humidity": humidity,
+            "Heat": heat_index
+        }])
 
-        print("📊 INPUT VALUES:", temp, hum, heat)
+        print("📊 FEATURES:")
+        print(features)
 
-        # ================= ML PREDICTION =================
-        features = np.array([[temp, hum, heat]])
-        prediction = model.predict(features)[0]
+        # =========================
+        # PREDICT AMMONIA
+        # =========================
+        prediction = model.predict(features)
 
-        print("🤖 PREDICTION RESULT:", prediction)
+        ml_ammonia = float(prediction[0])
 
-        # ================= FIREBASE WRITE =================
-        ref = db.reference("/sensors")
+        print("🤖 PREDICTED AMMONIA:", ml_ammonia)
 
-        ref.update({
-            "ammonia_predict": float(prediction)
-        })
+        # =========================
+        # SAVE TO FIREBASE
+        # =========================
+        sensor_data = {
+            "temperature": temperature,
+            "humidity": humidity,
+            "heat_index": heat_index,
+            "ml_ammonia": ml_ammonia,
+            "timestamp": datetime.datetime.now().isoformat()
+        }
 
-        print("✅ SAVED TO FIREBASE SUCCESSFULLY")
+        db.reference("/sensors").set(sensor_data)
 
+        print("🔥 DATA SAVED TO FIREBASE")
+
+        # =========================
+        # RETURN RESPONSE
+        # =========================
         return jsonify({
-            "ammonia_prediction": float(prediction),
-            "status": "saved to firebase"
+            "status": "success",
+            "temperature": temperature,
+            "humidity": humidity,
+            "heat_index": heat_index,
+            "predicted_ammonia": ml_ammonia
         })
 
     except Exception as e:
+
         print("❌ ERROR:", str(e))
-        return jsonify({"error": str(e)}), 500
 
+        return jsonify({
+            "status": "error",
+            "message": str(e)
+        }), 500
 
-# ================= RUN SERVER (RENDER FIX) =================
+# =========================
+# RUN SERVER
+# =========================
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
 
-    app.run(host="0.0.0.0", port=port)
+    print("\n🚀 QUAILSENSE ML SERVER STARTED")
+    print("⏳ WAITING FOR ESP32 OR POSTMAN...\n")
 
-    app.run(host="0.0.0.0", port=port)
-
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        debug=True
+    )

@@ -219,15 +219,17 @@ export default function DashboardPage() {
         setFirebaseError("No data found at /sensors.");
         return;
       }
-
       setData((prev) => ({
         temperature: [...prev.temperature.slice(-MAX + 1), values.temperature ?? 0],
         humidity: [...prev.humidity.slice(-MAX + 1), values.humidity ?? 0],
-        heat: [...prev.heat.slice(-MAX + 1), values.heat_index ?? 0],
-        ammonia: [...prev.ammonia.slice(-MAX + 1), values.nh3 ?? 0],
+
+        heat: [...prev.heat.slice(-MAX + 1), values.heat_index ?? values.heat ?? 0],
+
+        // 🔥 THIS IS YOUR REAL AI PREDICTION
+        ammonia: [...prev.ammonia.slice(-MAX + 1), values.ml_ammonia ?? 0],
       }));
 
-      setAmmoniaML(values.ammonia_predict ?? 0);
+     setAmmoniaML(values.ml_ammonia ?? 0);
       setLastUpdate(new Date());
       setFirebaseError(null);
     });
@@ -296,7 +298,7 @@ export default function DashboardPage() {
     action = "Emergency ventilation NOW";
     warning = true;
     severity = "critical";
-  } else if (heatCurrent > 35) {
+  } else if (tempCurrent < 26) {
     message = "Heat stress detected 🔥";
     action = "Activate cooling system";
     warning = true;

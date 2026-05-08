@@ -4,6 +4,8 @@ import firebase_admin
 from firebase_admin import credentials, db
 import datetime
 import pandas as pd
+import os
+import json
 
 app = Flask(__name__)
 
@@ -23,12 +25,12 @@ except:
 # =========================
 # FIREBASE INIT
 # =========================
-cred = credentials.Certificate("serviceAccountKey.json")
+firebase_json = json.loads(os.environ["FIREBASE_SERVICE_ACCOUNT"])
 
-if not firebase_admin._apps:
-    firebase_admin.initialize_app(cred, {
-        "databaseURL": "https://quailiotapp-default-rtdb.asia-southeast1.firebasedatabase.app/"
-    })
+cred = credentials.Certificate(firebase_json)
+firebase_admin.initialize_app(cred, {
+    "databaseURL": "https://quailiotapp-default-rtdb.asia-southeast1.firebasedatabase.app/"
+})
 
 print("✅ FIREBASE CONNECTED")
 
@@ -121,13 +123,8 @@ def predict():
 # =========================
 # RUN SERVER
 # =========================
+import os
+
 if __name__ == "__main__":
-
-    print("\n🚀 QUAILSENSE ML SERVER STARTED")
-    print("⏳ WAITING FOR ESP32 OR POSTMAN...\n")
-
-    app.run(
-        host="0.0.0.0",
-        port=5000,
-        debug=True
-    )
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)

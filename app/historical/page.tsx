@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import { database } from "../../lib/firebase";
 import { ref, onValue } from "firebase/database";
+import { remove, get, child } from "firebase/database";
 
 type SensorData = {
   temperature: number;
   humidity: number;
-  heat: number;
-  ammonia: number;
+  heat_index: number;
+  nh3: number;
   time: string;
   date: string;
 };
@@ -48,7 +49,33 @@ export default function HistoricalPage() {
     if (!selectedDate) return;
     setFiltered(records.filter((r) => r.date === selectedDate));
   }, [selectedDate, records]);
+const deleteByDate = async () => {
+  if (!selectedDate) return alert("No date selected");
 
+  const confirmDelete = confirm(
+    `Are you sure you want to delete all records for ${selectedDate}?`
+  );
+
+  if (!confirmDelete) return;
+
+  const sensorRef = ref(database, "/sensorsLogs");
+
+  const snapshot = await get(sensorRef);
+  const data = snapshot.val();
+
+  if (!data) return alert("No data found");
+
+  let deletedCount = 0;
+
+  Object.entries(data).forEach(([key, value]: any) => {
+    if (value.date === selectedDate) {
+      remove(ref(database, `/sensorsLogs/${key}`));
+      deletedCount++;
+    }
+  });
+
+  alert(`Deleted ${deletedCount} records for ${selectedDate}`);
+};
   const exportCSV = () => {
     if (!filtered.length) return alert("No data to export");
 
@@ -59,8 +86,8 @@ export default function HistoricalPage() {
       r.time,
       r.temperature,
       r.humidity,
-      r.heat,
-      r.ammonia,
+      r.heat_index,
+      r.nh3,
     ]);
 
     const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
@@ -109,6 +136,10 @@ export default function HistoricalPage() {
             <button onClick={exportCSV} className="exportBtn">
               <span>⬇</span> Export CSV
             </button>
+
+            <button onClick={deleteByDate} className="deleteBtn">
+    🗑 Delete Date Data
+</button>
           </div>
         </div>
 
@@ -135,7 +166,7 @@ export default function HistoricalPage() {
           ) : (
             <div className="recordsGrid">
               {filtered.map((r, i) => {
-                const status = getAmmoniaStatus(r.ammonia);
+                const status = getAmmoniaStatus(r.nh3);
                 return (
                   <div key={i} className="recordCard">
                     <div className="recordHeader">
@@ -158,13 +189,13 @@ export default function HistoricalPage() {
                       
                       <div className="metric">
                         <div className="metricIcon">🔥</div>
-                        <div className="metricValue">{r.heat}°C</div>
+                        <div className="metricValue">{r.heat_index}°C</div>
                         <div className="metricLabel">Heat</div>
                       </div>
                       
                       <div className="metric ammoniaMetric">
                         <div className="metricIcon">☠️</div>
-                        <div className="metricValue">{r.ammonia} ppm</div>
+                        <div className="metricValue">{r.nh3} ppm</div>
                         <div className="metricLabel">Ammonia</div>
                         <span 
                           className="statusTag"

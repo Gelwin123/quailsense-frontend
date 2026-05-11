@@ -226,7 +226,7 @@ export default function DashboardPage() {
         heat: [...prev.heat.slice(-MAX + 1), values.heat_index ?? values.heat ?? 0],
 
         // 🔥 THIS IS YOUR REAL AI PREDICTION
-        ammonia: [...prev.ammonia.slice(-MAX + 1), values.ml_ammonia ?? 0],
+       ammonia: [...prev.ammonia.slice(-MAX + 1), values.nh3 ?? 0],
       }));
 
      setAmmoniaML(values.ml_ammonia ?? 0);
@@ -303,7 +303,7 @@ export default function DashboardPage() {
     action = "Activate cooling system";
     warning = true;
     severity = "warning";
-  } else if (ammoniaCurrent > 6) {
+  } else if (ammoniaCurrent > 25) {
     message = "Ammonia rising ⚠️";
     action = "Increase ventilation";
     warning = true;

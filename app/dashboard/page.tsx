@@ -209,34 +209,51 @@ export default function DashboardPage() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  useEffect(() => {
-    const sensorsRef = ref(database, "/sensors");
+  // =======================
+// 1. SENSOR DATA
+// =======================
+useEffect(() => {
+  const sensorsRef = ref(database, "/sensors");
 
-    const unsubscribe = onValue(sensorsRef, (snapshot) => {
-      const values = snapshot.val();
+  const unsubscribe = onValue(sensorsRef, (snapshot) => {
+    const values = snapshot.val();
 
-      if (!values) {
-        setFirebaseError("No data found at /sensors.");
-        return;
-      }
-      setData((prev) => ({
-        temperature: [...prev.temperature.slice(-MAX + 1), values.temperature ?? 0],
-        humidity: [...prev.humidity.slice(-MAX + 1), values.humidity ?? 0],
+    if (!values) {
+      setFirebaseError("No data found at /sensors.");
+      return;
+    }
 
-        heat: [...prev.heat.slice(-MAX + 1), values.heat_index ?? values.heat ?? 0],
+    setData((prev) => ({
+      temperature: [...prev.temperature.slice(-MAX + 1), values.temperature ?? 0],
+      humidity: [...prev.humidity.slice(-MAX + 1), values.humidity ?? 0],
+      heat: [...prev.heat.slice(-MAX + 1), values.heat_index ?? values.heat ?? 0],
+      ammonia: [...prev.ammonia.slice(-MAX + 1), values.nh3 ?? 0],
+    }));
 
-        // 🔥 THIS IS YOUR REAL AI PREDICTION
-       ammonia: [...prev.ammonia.slice(-MAX + 1), values.nh3 ?? 0],
-      }));
+    setLastUpdate(new Date());
+    setFirebaseError(null);
+  });
 
-     setAmmoniaML(values.ml_ammonia ?? 0);
-      setLastUpdate(new Date());
-      setFirebaseError(null);
-    });
+  return () => unsubscribe();
+}, []);
 
-    return () => unsubscribe();
-  }, []);
 
+// =======================
+// 2. ML DATA (PUT HERE)
+// =======================
+useEffect(() => {
+  const mlRef = ref(database, "/ml_prediction");
+
+  const unsubscribeML = onValue(mlRef, (snapshot) => {
+    const values = snapshot.val();
+
+    if (!values) return;
+
+    setAmmoniaML(values.ammonia ?? 0);
+  });
+
+  return () => unsubscribeML();
+}, []);
   const sensors: Record<
     SensorKey,
     { color: string; max: number; icon: typeof Thermometer; unit: string }

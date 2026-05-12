@@ -1,114 +1,137 @@
 from flask import Flask, request, jsonify
 import joblib
+import pandas as pd
 import firebase_admin
 from firebase_admin import credentials, db
 import datetime
-import pandas as pd
 import os
-import json
+import os, json
+from firebase_admin import credentials
+
+# =====================================================
+# CREATE FLASK APP
+# =====================================================
+# ================= FIREBASE INIT =================
+firebase_json = os.environ.get("FIREBASE_CREDENTIALS")
+cred = credentials.Certificate(json.loads(firebase_json))
+
+firebase_admin.initialize_app(cred, {
+    "databaseURL": "https://quailiotapp-default-rtdb.asia-southeast1.firebasedatabase.app"
+})
 
 app = Flask(__name__)
 
-# =========================
-# LOAD MODEL
-# =========================
-model = joblib.load("ammonia_model.pkl")
+# =====================================================
+# LOAD TRAINED MODEL
+# =====================================================
 
-print("✅ MODEL LOADED")
+MODEL_PATH = "ammonia_prediction_model.pkl"
 
-# SHOW TRAINED FEATURE NAMES
-try:
-    print("📌 MODEL FEATURES:", model.feature_names_in_)
-except:
-    print("⚠️ Model has no feature_names_in_")
+model = joblib.load(MODEL_PATH)
 
-# =========================
-# FIREBASE INIT
-# =========================
-firebase_json = json.loads(os.environ["FIREBASE_SERVICE_ACCOUNT"])
+print("===================================")
+print("MODEL LOADED SUCCESSFULLY")
+print("===================================")
 
-cred = credentials.Certificate(firebase_json)
-firebase_admin.initialize_app(cred, {
-    "databaseURL": "https://quailiotapp-default-rtdb.asia-southeast1.firebasedatabase.app/"
-})
+# =====================================================
+# HOME ROUTE
+# =====================================================
 
-print("✅ FIREBASE CONNECTED")
-
-# =========================
-# HOME TEST
-# =========================
-@app.route("/")
+@app.route("/", methods=["GET"])
 def home():
-    return "🚀 QuailSense ML Server Running"
+    return jsonify({
+        "message": "Ammonia Prediction API Running"
+    })
 
-# =========================
-# PREDICT ROUTE
-# =========================
+# =====================================================
+# PREDICT ROUTE (REAL-TIME + DEBUG FIXED)
+# =====================================================
+
 @app.route("/predict", methods=["POST"])
 def predict():
 
     try:
+        # ================= GET JSON DATA =================
+        data = request.get_json(force=True)
 
-        # RECEIVE JSON
-        data = request.get_json()
+        # 🔥 DEBUG: SHOW RAW RECEIVED DATA
+        print("\n==============================")
+        print("📡 RAW DATA FROM ESP32")
+        print("==============================")
+        print(data)
+        print("==============================\n")
 
-        print("\n📡 RECEIVED:", data)
+        # ================= VALIDATION =================
+        required_fields = [
+            "temperature_c",
+            "humidity_percent",
+            "heat_index_c",
+            "hour",
+            "day",
+            "month"
+        ]
 
-        # =========================
-        # GET SENSOR VALUES
-        # =========================
-        temperature = float(data["temperature"])
-        humidity = float(data["humidity"])
-        heat_index = float(data["heat_index"])
+        for field in required_fields:
+            if field not in data:
+                print(f"❌ Missing field: {field}")
+                print("👉 CHECK ESP32 JSON FORMAT!")
+                return jsonify({
+                    "success": False,
+                    "error": f"Missing field: {field}"
+                })
 
-        # =========================
-        # CREATE DATAFRAME
-        # IMPORTANT:
-        # COLUMN NAMES MUST MATCH
-        # TRAINING DATASET
-        # =========================
-        features = pd.DataFrame([{
-            "Temp": temperature,
-            "Humidity": humidity,
-            "Heat": heat_index
+        # ================= EXTRACT VALUES =================
+        temperature = float(data["temperature_c"])
+        humidity = float(data["humidity_percent"])
+        heat_index = float(data["heat_index_c"])
+        hour = int(data["hour"])
+        day = int(data["day"])
+        month = int(data["month"])
+
+        # ================= CREATE DATAFRAME =================
+        input_data = pd.DataFrame([{
+            "temperature_c": temperature,
+            "humidity_percent": humidity,
+            "heat_index_c": heat_index,
+            "hour": hour,
+            "day": day,
+            "month": month
         }])
 
-        print("📊 FEATURES:")
-        print(features)
+        # ================= MAKE PREDICTION =================
+        prediction = model.predict(input_data)
+        ammonia_ppm = round(float(prediction[0]), 2)
 
-        # =========================
-        # PREDICT AMMONIA
-        # =========================
-        prediction = model.predict(features)
+        # ================= REAL-TIME TERMINAL LOG =================
+        print("\n==============================")
+        print("📡 NEW ESP32 DATA RECEIVED")
+        print("==============================")
+        print(f"🌡 Temperature : {temperature}")
+        print(f"💧 Humidity    : {humidity}")
+        print(f"🔥 Heat Index  : {heat_index}")
+        print(f"⏰ Time        : {hour}:{day}:{month}")
+        print("------------------------------")
+        print(f"🤖 AMMONIA PREDICTION: {ammonia_ppm} PPM")
+        print("==============================\n")
 
-        ml_ammonia = float(prediction[0])
+        # ================= STATUS =================
+        if ammonia_ppm < 15:
+            status = "SAFE"
+            print("🟢 STATUS: SAFE")
 
-        print("🤖 PREDICTED AMMONIA:", ml_ammonia)
+        elif ammonia_ppm < 30:
+            status = "WARNING"
+            print("🟡 STATUS: WARNING")
 
-        # =========================
-        # SAVE TO FIREBASE
-        # =========================
-        sensor_data = {
-            "temperature": temperature,
-            "humidity": humidity,
-            "heat_index": heat_index,
-            "ml_ammonia": ml_ammonia,
-            "timestamp": datetime.datetime.now().isoformat()
-        }
+        else:
+            status = "DANGER"
+            print("🔴 STATUS: DANGER")
 
-        db.reference("/sensors").set(sensor_data)
-
-        print("🔥 DATA SAVED TO FIREBASE")
-
-        # =========================
-        # RETURN RESPONSE
-        # =========================
+        # ================= RESPONSE =================
         return jsonify({
-            "status": "success",
-            "temperature": temperature,
-            "humidity": humidity,
-            "heat_index": heat_index,
-            "predicted_ammonia": ml_ammonia
+            "success": True,
+            "predicted_ammonia_ppm": ammonia_ppm,
+            "status": status
         })
 
     except Exception as e:
@@ -116,15 +139,14 @@ def predict():
         print("❌ ERROR:", str(e))
 
         return jsonify({
-            "status": "error",
-            "message": str(e)
-        }), 500
+            "success": False,
+            "error": str(e)
+        })
 
-# =========================
+# =====================================================
 # RUN SERVER
-# =========================
-import os
+# =====================================================
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
+    port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)

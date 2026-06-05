@@ -200,15 +200,60 @@ export default function DashboardPage() {
   const [ammoniaML, setAmmoniaML] = useState<number | null>(null);
   const [isMobile, setIsMobile] = useState(false);
 
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth <= 768);
-    };
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
 
+    const [wsData, setWsData] = useState({
+    temperature: 0,
+    humidity: 0,
+    heat_index: 0,
+    nh3: 0,
+  });
+
+ 
+    useEffect(() => {
+ const ws = new WebSocket("wss://quailsense-websocket.onrender.com");
+
+  ws.onopen = () => {
+    console.log("✅ Dashboard WebSocket connected");
+  };
+
+  ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+
+      console.log("📩 LIVE DATA:", data);
+
+      setWsData({
+        temperature: data.temperature ?? 0,
+        humidity: data.humidity ?? 0,
+        heat_index: data.heat_index ?? 0,
+        nh3: data.nh3 ?? 0,
+      });
+
+      setLastUpdate(new Date());
+
+      // OPTIONAL: also push into graph history
+      setData((prev) => ({
+        temperature: [...prev.temperature.slice(-11), data.temperature ?? 0],
+        humidity: [...prev.humidity.slice(-11), data.humidity ?? 0],
+        heat: [...prev.heat.slice(-11), data.heat_index ?? 0],
+        ammonia: [...prev.ammonia.slice(-11), data.nh3 ?? 0],
+      }));
+
+    } catch (err) {
+      console.log("WS parse error", err);
+    }
+  };
+
+  ws.onerror = (err) => {
+    console.log("❌ WS ERROR", err);
+  };
+
+  ws.onclose = () => {
+    console.log("❌ WS CLOSED");
+  };
+
+  return () => ws.close();
+}, []);
   // =======================
 // 1. SENSOR DATA
 // =======================
@@ -292,10 +337,10 @@ useEffect(() => {
     return diff > 1 ? "up" : diff < -1 ? "down" : "stable";
   };
 
-  const tempCurrent = data.temperature.at(-1) ?? 0;
-  const humCurrent = data.humidity.at(-1) ?? 0;
-  const ammoniaCurrent = data.ammonia.at(-1) ?? 0;
-  const heatCurrent = data.heat.at(-1) ?? 0;
+ const tempCurrent = wsData.temperature ?? data.temperature.at(-1) ?? 0;
+const humCurrent = wsData.humidity ?? data.humidity.at(-1) ?? 0;
+const heatCurrent = wsData.heat_index ?? data.heat.at(-1) ?? 0;
+const ammoniaCurrent = wsData.nh3 ?? data.ammonia.at(-1) ?? 0;
 
   const now = new Date();
   const isDisconnected = !lastUpdate || now.getTime() - lastUpdate.getTime() > 10000;

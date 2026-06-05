@@ -4,7 +4,8 @@ import Navbar from "@/components/Navbar";
 import { useState, useEffect } from "react";
 import { Fan, Lightbulb, Sun, Zap, Settings, ThermometerSun, Droplets, Leaf } from "lucide-react";
 import { database } from "@/lib/firebase";
-import { ref, set, onValue } from "firebase/database";
+import { ref, set, onValue, update } from "firebase/database";
+
 
 export default function ControlPanel() {
   const [fan1, setFan1] = useState(false);
@@ -12,32 +13,98 @@ export default function ControlPanel() {
   const [light, setLight] = useState(false);
   const [autoMode, setAutoMode] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
+   const [ws, setWs] = useState<WebSocket | null>(null);
+   const [isSynced, setIsSynced] = useState(false);
+
+ useEffect(() => {
+  const stateRef = ref(database, "deviceState");
+
+  const unsubscribe = onValue(stateRef, (snapshot) => {
+    const data = snapshot.val();
+
+    console.log("DEVICE STATE FROM FIREBASE:", data);
+
+    if (!data) {
+      setIsSynced(true);
+      return;
+    }
+
+    setFan1(!!data.fan1);
+    setHeater(!!data.heater);
+    setLight(!!data.light);
+    setAutoMode(!!data.autoMode);
+
+    setIsSynced(true);
+  });
+
+  return () => unsubscribe();
+}, []);
+
+
+useEffect(() => {
+ const socket = new WebSocket("wss://quailsense-websocket.onrender.com");
+
+  socket.onopen = () => {
+    console.log("WebSocket connected");
+  };
+
+  socket.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    console.log("FROM ESP:", data);
+  };
+
+  setWs(socket);
+
+  return () => socket.close();
+}, []);
+
 
   useEffect(() => {
-    const deviceRef = ref(database, "/devices");
-    const unsubscribe = onValue(deviceRef, (snapshot) => {
-      const data = snapshot.val();
-      if (!data) return;
-      
-      setFan1(data.fan1 || false);
-      setHeater(data.heater || false);
-      setLight(data.light || false);
-      setAutoMode(data.autoMode || false);
-      setIsLoaded(true);
-    });
-    
-    return () => unsubscribe();
-  }, []);
+  if (!autoMode) {
+    setFan1(false);
+    setHeater(false);
+    setLight(false);
+  }
+}, [autoMode]);
 
-  const updateDevice = (key: string, value: boolean) => {
-    set(ref(database, `/devices/${key}`), value);
-  };
+const updateDevice = (key: string, value: boolean) => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    console.log("WS NOT CONNECTED");
+    return;
+  }
 
+  ws.send(JSON.stringify({
+    from: "dashboard",
+    [key]: value
+  }));
+
+  // ✅ ADD THIS HERE (inside updateDevice)
+  // 🔥 ALWAYS UPDATE FULL PATH SAFELY
+  // ✅ FIXED FIREBASE UPDATE
+  const deviceRef = ref(database, `deviceState/${key}`);
+  set(deviceRef, value);
+};
   const toggleAuto = () => {
-    const newValue = !autoMode;
+
+    const newValue=!autoMode;
+
     setAutoMode(newValue);
-    set(ref(database, `/devices/autoMode`), newValue);
-  };
+
+    if(ws && ws.readyState===WebSocket.OPEN){
+
+        ws.send(JSON.stringify({
+
+            from:"dashboard",
+            autoMode:newValue
+
+        }));
+
+    }
+     // 🔥 Firebase UPDATE (THIS WAS MISSING)
+  const autoRef = ref(database, "deviceState/autoMode");
+  set(autoRef, newValue);
+
+};
 
   const devices = [
     { id: 'fan1', name: 'Fan', zone: 'Zone A', Icon: Fan, color: '#10b981', active: fan1, setter: setFan1 },
@@ -45,6 +112,13 @@ export default function ControlPanel() {
     { id: 'light', name: 'Grow Light', zone: 'Full Spectrum', Icon: Lightbulb, color: '#22c55e', active: light, setter: setLight }
   ];
 
+if (!isSynced) {
+  return (
+    <div style={{ padding: 40, fontSize: 18 }}>
+      Syncing device state...
+    </div>
+  );
+}
   return (
     <div className="page">
       <Navbar />
@@ -95,7 +169,7 @@ export default function ControlPanel() {
           >
             <span className="toggleTrack" />
             <span className="toggleKnob" />
-            <span className="toggleLabel">{autoMode ? 'ON' : 'OFF'}</span>
+            <span className="toggleLabel">{autoMode ? 'OFF' : 'ON'}</span>
           </button>
         </div>
 
@@ -139,7 +213,7 @@ export default function ControlPanel() {
                   <div className="btnLayers">
                     <span className="btnShine" />
                     <span className="btnCore">
-                      <span className="btnText">{active ? 'ON' : 'OFF'}</span>
+                      <span className="btnText">{active ? 'OFF' : 'ON'}</span>
                     </span>
                   </div>
                   <div className="btnRipple" />
